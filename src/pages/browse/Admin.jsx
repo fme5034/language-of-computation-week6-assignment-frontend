@@ -5,6 +5,7 @@ import AdminAuthors from "./admin/AdminAuthors.jsx";
 import AdminBooks from "./admin/AdminBooks.jsx";
 import AdminCategories from "./admin/AdminCategories.jsx";
 import AdminPublishers from "./admin/AdminPublishers.jsx";
+import AdminStaff from "./admin/AdminStaff.jsx";
 import "./browse.css";
 
 const TABS = [
@@ -12,7 +13,7 @@ const TABS = [
   { path: "books", label: "Books", element: <AdminBooks /> },
   { path: "categories", label: "Categories", element: <AdminCategories /> },
   { path: "publishers", label: "Publishers", element: <AdminPublishers /> },
-  { path: "staff", label: "Staff", element: <ComingSoon what="Staff" /> },
+  { path: "staff", label: "Staff", element: <AdminStaff /> },
 ];
 
 export default function Admin() {
@@ -28,14 +29,5 @@ export default function Admin() {
         <Route path="*" element={<p>Page not found.</p>} />
       </Routes>
     </section>
-  );
-}
-
-function ComingSoon({ what }) {
-  return (
-    <>
-      <h2>{what}</h2>
-      <p className="muted">Coming soon</p>
-    </>
   );
 }

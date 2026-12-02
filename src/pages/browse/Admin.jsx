@@ -4,13 +4,14 @@ import { Navigate, NavLink, Route, Routes } from "react-router-dom";
 import AdminAuthors from "./admin/AdminAuthors.jsx";
 import AdminBooks from "./admin/AdminBooks.jsx";
 import AdminCategories from "./admin/AdminCategories.jsx";
+import AdminPublishers from "./admin/AdminPublishers.jsx";
 import "./browse.css";
 
 const TABS = [
   { path: "authors", label: "Authors", element: <AdminAuthors /> },
   { path: "books", label: "Books", element: <AdminBooks /> },
   { path: "categories", label: "Categories", element: <AdminCategories /> },
-  { path: "publishers", label: "Publishers", element: <ComingSoon what="Publishers" /> },
+  { path: "publishers", label: "Publishers", element: <AdminPublishers /> },
   { path: "staff", label: "Staff", element: <ComingSoon what="Staff" /> },
 ];
 

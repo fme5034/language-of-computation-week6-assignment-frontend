@@ -43,6 +43,8 @@ export default function Catalog() {
   const [searchText, setSearchText] = useState(q);
   const [categories, setCategories] = useState([]);
   const [author, setAuthor] = useState(null); // { author_id, name } when filtering by author
+  const publisherId = searchParams.get("publisher") ?? "";
+  const [publisher, setPublisher] = useState(null); // when filtering by publisher
   // The last answer from the backend, and which request it answered.
   const [loaded, setLoaded] = useState({ key: null, result: null, error: null });
 
@@ -93,10 +95,21 @@ export default function Catalog() {
     return () => { cancelled = true; };
   }, [authorId]);
 
+  // The publisher's name, when the list is limited to one publisher (from the admin page).
+  useEffect(() => {
+    if (!publisherId) return;
+    let cancelled = false;
+    api(`/publishers/${publisherId}`)
+      .then(p => { if (!cancelled) setPublisher(p); })
+      .catch(() => { if (!cancelled) setPublisher({ publisher_id: Number(publisherId), publisher_name: `publisher #${publisherId}` }); });
+    return () => { cancelled = true; };
+  }, [publisherId]);
+
   // Load the books whenever the search or a filter changes.
   const params = {
     q,
     author_id: authorId,
+    publisher_id: publisherId,
     category_id: categoryId,
     language,
     available: availableOnly ? "true" : "",
@@ -182,6 +195,14 @@ export default function Catalog() {
           Books by <strong>{author && String(author.author_id) === authorId ? author.name : "..."}</strong>
           <button type="button" className="secondary small" onClick={() => update({ author: "" })}>
             ✕ Show all authors
+          </button>
+        </p>
+      )}
+      {publisherId && (
+        <p className="filter-chip">
+          Published by <strong>{publisher && String(publisher.publisher_id) === publisherId ? publisher.publisher_name : "..."}</strong>
+          <button type="button" className="secondary small" onClick={() => update({ publisher: "" })}>
+            ✕ Show all publishers
           </button>
         </p>
       )}

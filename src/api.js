@@ -33,6 +33,7 @@ export async function api(path, { method = "GET", body, params } = {}) {
 }
 
 // Formatting helpers (display only; the backend does all the calculations).
-export const money = n => `$${Number(n).toFixed(2)}`;
+export const money = n =>
+  `$${Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 // Dates are "YYYY-MM-DD". Add T00:00 so the browser doesn't shift it a day for time zones.
 export const niceDate = s => s && new Date(`${s}T00:00`).toLocaleDateString();

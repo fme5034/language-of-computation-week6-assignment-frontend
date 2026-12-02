@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../../api.js";
+import { Cover, Stars, Title } from "./bookParts.jsx";
 import "./browse.css";
 
 const PAGE_SIZE = 20;
@@ -37,9 +38,11 @@ export default function Catalog() {
   const availableOnly = searchParams.get("available") === "true";
   const sort = searchParams.get("sort") ?? "popular";
   const page = Number(searchParams.get("page")) || 1;
+  const authorId = searchParams.get("author") ?? "";
 
   const [searchText, setSearchText] = useState(q);
   const [categories, setCategories] = useState([]);
+  const [author, setAuthor] = useState(null); // { author_id, name } when filtering by author
   // The last answer from the backend, and which request it answered.
   const [loaded, setLoaded] = useState({ key: null, result: null, error: null });
 
@@ -80,9 +83,20 @@ export default function Catalog() {
     api("/categories").then(setCategories).catch(() => setCategories([]));
   }, []);
 
+  // The author's name, when the list is limited to one author (from a book page link).
+  useEffect(() => {
+    if (!authorId) return;
+    let cancelled = false;
+    api(`/authors/${authorId}`)
+      .then(a => { if (!cancelled) setAuthor(a); })
+      .catch(() => { if (!cancelled) setAuthor({ author_id: Number(authorId), name: `author #${authorId}` }); });
+    return () => { cancelled = true; };
+  }, [authorId]);
+
   // Load the books whenever the search or a filter changes.
   const params = {
     q,
+    author_id: authorId,
     category_id: categoryId,
     language,
     available: availableOnly ? "true" : "",
@@ -163,6 +177,15 @@ export default function Catalog() {
         </div>
       </form>
 
+      {authorId && (
+        <p className="filter-chip">
+          Books by <strong>{author && String(author.author_id) === authorId ? author.name : "..."}</strong>
+          <button type="button" className="secondary small" onClick={() => update({ author: "" })}>
+            ✕ Show all authors
+          </button>
+        </p>
+      )}
+
       {error && <div className="alert alert-error" role="alert">{error}</div>}
 
       {result && !error && (
@@ -212,39 +235,6 @@ function BookCard({ book }) {
         </div>
       </Link>
     </li>
-  );
-}
-
-// A cover image, with a plain placeholder when there's no picture or it fails to load.
-export function Cover({ url, title, big = false }) {
-  const [failed, setFailed] = useState(false);
-  const className = big ? "cover cover-big" : "cover";
-  if (!url || url.includes("nophoto") || failed) {
-    return <div className={`${className} cover-placeholder`} role="img" aria-label={title}>📖</div>;
-  }
-  return <img className={className} src={url} alt={title} onError={() => setFailed(true)} loading="lazy" />;
-}
-
-// Shows the series part of a title, "(The Hunger Games, #1)", smaller.
-export function Title({ title, as: Tag = "h3" }) {
-  const match = title.match(/^(.*?)\s*(\([^()]*#[^()]*\))$/);
-  if (!match) return <Tag className="book-title">{title}</Tag>;
-  return (
-    <Tag className="book-title">
-      {match[1]} <span className="series">{match[2]}</span>
-    </Tag>
-  );
-}
-
-export function Stars({ rating }) {
-  if (rating == null) return <p className="muted stars">No rating</p>;
-  const full = Math.round(rating);
-  return (
-    <p className="stars" aria-label={`Rated ${rating} out of 5`}>
-      <span className="stars-on">{"★".repeat(full)}</span>
-      <span className="stars-off">{"★".repeat(5 - full)}</span>{" "}
-      <span className="muted">{rating.toFixed(2)}</span>
-    </p>
   );
 }
 

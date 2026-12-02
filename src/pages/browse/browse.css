@@ -40,3 +40,25 @@
 .page-jump input { width: 80px; }
 
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- Author filter on the catalog ---------- */
+.filter-chip { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+button.small { padding: 4px 10px; font-size: 0.85rem; }
+
+/* ---------- Book detail ---------- */
+.book-detail { display: flex; gap: 28px; flex-wrap: wrap; margin-bottom: 20px; }
+.book-detail-info { flex: 1 1 360px; min-width: 0; }
+.book-detail-info h1.book-title { font-size: 1.75rem; margin-bottom: 6px; }
+.book-detail-authors { font-size: 1.1rem; }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 12px 0 16px; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.panel { margin-bottom: 20px; }
+.inline-form { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+.inline-form .grow { flex: 1 1 260px; }
+.inline-form .grow input { width: 100%; }
+.form-grid { display: grid; gap: 0 16px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.form-grid input, .form-grid select { width: 100%; }
+input.wide { width: 100%; }
+.table-wrap { overflow-x: auto; }

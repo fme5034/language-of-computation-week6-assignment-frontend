@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../../api.js";
-import { Cover, Stars, Title } from "./bookParts.jsx";
+import { Cover, Pagination, Stars, Title } from "./bookParts.jsx";
 import "./browse.css";
 
 const PAGE_SIZE = 20;
@@ -235,31 +235,5 @@ function BookCard({ book }) {
         </div>
       </Link>
     </li>
-  );
-}
-
-function Pagination({ page, pages, onChange }) {
-  const [jump, setJump] = useState("");
-  return (
-    <nav className="pagination" aria-label="Pages">
-      <button className="secondary" disabled={page <= 1} onClick={() => onChange(1)}>« First</button>
-      <button className="secondary" disabled={page <= 1} onClick={() => onChange(page - 1)}>‹ Previous</button>
-      <span>Page {page.toLocaleString()} of {pages.toLocaleString()}</span>
-      <button className="secondary" disabled={page >= pages} onClick={() => onChange(page + 1)}>Next ›</button>
-      <button className="secondary" disabled={page >= pages} onClick={() => onChange(pages)}>Last »</button>
-      <form
-        className="page-jump"
-        onSubmit={e => {
-          e.preventDefault();
-          const n = Math.min(Math.max(1, Number(jump) || 1), pages);
-          setJump("");
-          onChange(n);
-        }}
-      >
-        <label htmlFor="page-jump" className="visually-hidden">Go to page</label>
-        <input id="page-jump" type="number" min="1" max={pages} placeholder="Page" value={jump} onChange={e => setJump(e.target.value)} />
-        <button type="submit" className="secondary">Go</button>
-      </form>
-    </nav>
   );
 }

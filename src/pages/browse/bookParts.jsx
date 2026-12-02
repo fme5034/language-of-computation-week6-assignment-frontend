@@ -33,3 +33,30 @@ export function Stars({ rating }) {
     </p>
   );
 }
+
+// Page buttons for a paged list: First, Previous, "Page 2 of 500", Next, Last, and a "go to page" box.
+export function Pagination({ page, pages, onChange }) {
+  const [jump, setJump] = useState("");
+  return (
+    <nav className="pagination" aria-label="Pages">
+      <button className="secondary" disabled={page <= 1} onClick={() => onChange(1)}>« First</button>
+      <button className="secondary" disabled={page <= 1} onClick={() => onChange(page - 1)}>‹ Previous</button>
+      <span>Page {page.toLocaleString()} of {pages.toLocaleString()}</span>
+      <button className="secondary" disabled={page >= pages} onClick={() => onChange(page + 1)}>Next ›</button>
+      <button className="secondary" disabled={page >= pages} onClick={() => onChange(pages)}>Last »</button>
+      <form
+        className="page-jump"
+        onSubmit={e => {
+          e.preventDefault();
+          const n = Math.min(Math.max(1, Number(jump) || 1), pages);
+          setJump("");
+          onChange(n);
+        }}
+      >
+        <label htmlFor="page-jump" className="visually-hidden">Go to page</label>
+        <input id="page-jump" type="number" min="1" max={pages} placeholder="Page" value={jump} onChange={e => setJump(e.target.value)} />
+        <button type="submit" className="secondary">Go</button>
+      </form>
+    </nav>
+  );
+}

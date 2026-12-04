@@ -4,6 +4,7 @@
 // The paths below are written WITHOUT the "/desk/" at the front.
 import { Navigate, Route, Routes } from "react-router-dom";
 import Members from "./Members.jsx";
+import MemberAccount from "./MemberAccount.jsx";
 import Checkout from "./Checkout.jsx";
 import Return from "./Return.jsx";
 import Overdue from "./Overdue.jsx";
@@ -15,6 +16,7 @@ export default function DeskRoutes() {
     <Routes>
       <Route index element={<Navigate to="members" replace />} />
       <Route path="members" element={<Members />} />
+      <Route path="members/:memberId" element={<MemberAccount />} />
       <Route path="checkout" element={<Checkout />} />
       <Route path="return" element={<Return />} />
       <Route path="overdue" element={<Overdue />} />

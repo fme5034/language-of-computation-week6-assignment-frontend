@@ -1,0 +1,48 @@
+/* Styles for Person B's circulation desk screens. App-wide styles are in src/index.css. */
+
+.desk-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
+.desk-filters { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end; margin-bottom: 16px; }
+.desk-filters .field { margin-bottom: 0; }
+.desk-filters .grow { flex: 1 1 280px; }
+.desk-filters .grow input { width: 100%; }
+.desk-table-wrap { overflow-x: auto; }
+.desk-table-wrap.is-loading { opacity: 0.5; }
+.desk-table tbody tr:hover { background: var(--primary-soft); }
+.desk-table td.num, .desk-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.desk-table .row-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.desk-pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 16px; }
+.desk-notice { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+button.small { padding: 4px 10px; font-size: 0.85rem; }
+.back-link { display: inline-block; margin-bottom: 12px; }
+
+/* ---------- Member account ---------- */
+.member-header { margin-bottom: 16px; }
+.member-title { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 4px; }
+.member-title h1 { margin: 0; }
+.member-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin-top: 12px; }
+.member-grid h2 { font-size: 1rem; color: var(--muted); margin-bottom: 6px; }
+.member-grid p { margin: 0 0 4px; }
+.borrow-ok { font-size: 1.1rem; font-weight: 700; }
+.borrow-blocked { font-size: 1.05rem; }
+.borrow-blocked strong { display: block; font-size: 1.15rem; margin-bottom: 4px; }
+.borrow-blocked ul { margin: 0; padding-left: 20px; }
+.member-numbers { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); margin: 16px 0; }
+.member-number { display: flex; flex-direction: column; padding: 12px 14px; }
+.member-number .value { font-size: 1.6rem; font-weight: 700; line-height: 1.2; }
+.member-number.tone-bad { border-top: 4px solid var(--danger); }
+.member-number.tone-warn { border-top: 4px solid var(--warning); }
+
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 2px solid var(--border); margin-bottom: 16px; }
+.tabs button { background: transparent; color: var(--text); border: none; border-bottom: 3px solid transparent; border-radius: 0; margin-bottom: -2px; font-weight: 600; }
+.tabs button:hover { background: var(--primary-soft); }
+.tabs button[aria-selected="true"] { color: var(--primary); border-bottom-color: var(--primary); }
+.tab-tools { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.tab-tools label { font-weight: 400; margin: 0; cursor: pointer; }
+
+.pay-form { display: inline-flex; gap: 6px; align-items: center; }
+.pay-form input { width: 90px; padding: 4px 8px; }
+.desk-form-grid { display: grid; gap: 0 16px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.desk-form-grid input, .desk-form-grid select { width: 100%; }
+.form-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.loan-title { font-weight: 600; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

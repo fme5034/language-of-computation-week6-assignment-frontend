@@ -46,3 +46,4 @@ button.small { padding: 4px 10px; font-size: 0.85rem; }
 .form-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .loan-title { font-weight: 600; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.barcode-input { font-size: 1.2rem; font-family: ui-monospace, Consolas, monospace; letter-spacing: 0.05em; }

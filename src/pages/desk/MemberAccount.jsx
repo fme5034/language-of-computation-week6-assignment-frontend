@@ -109,9 +109,12 @@ export default function MemberAccount() {
           <Stat label="Open reservations" value={m.open_reservations} />
         </div>
 
-        <button type="button" className="secondary" onClick={() => setEditing(e => !e)}>
-          {editing ? "Close edit form" : "Edit details / status"}
-        </button>
+        <div className="form-actions">
+          {m.can_borrow && <Link className="button" to={`/desk/checkout?member=${m.member_id}`}>Check out books</Link>}
+          <button type="button" className="secondary" onClick={() => setEditing(e => !e)}>
+            {editing ? "Close edit form" : "Edit details / status"}
+          </button>
+        </div>
         {editing && (
           <EditMember
             member={m}

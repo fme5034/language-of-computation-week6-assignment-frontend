@@ -1,9 +1,285 @@
-// Screen 7 of API_REFERENCE.md section 7: placeholder until it's built.
+// Screen 7 of API_REFERENCE.md section 7: fines.
+// GET /fines?unpaid_only=true: who owes what, newest first. Pay (part or all)
+// and Waive buttons on each fine still owed, and a "charge a fine" form for
+// damage and similar (POST /fines). Every amount comes from the backend.
+import { useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { api, money, niceDate } from "../../api.js";
+import { Notice, Pager, PayForm, StatusBadge, useApi } from "./deskParts.jsx";
+import "./desk.css";
+
+const PAGE_SIZE = 25;
+const FINE_TYPES = ["Overdue", "Lost Book", "Damaged Book", "Other"];
+const STATUSES = ["Unpaid", "Partially Paid", "Paid", "Waived"];
+
 export default function Fines() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  // "owed" (default) = Unpaid + Partially Paid; otherwise one payment_status, or "all".
+  const show = searchParams.get("show") ?? "owed";
+  const fineType = searchParams.get("type") ?? "";
+  const page = Number(searchParams.get("page")) || 1;
+
+  const [reloadKey, setReloadKey] = useState(0);
+  const [notice, setNotice] = useState(null);
+  const [showCharge, setShowCharge] = useState(false);
+
+  function update(changes) {
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev);
+      for (const [k, v] of Object.entries(changes)) {
+        if (v === "" || v === null || (k === "show" && v === "owed")) next.delete(k);
+        else next.set(k, v);
+      }
+      if (!("page" in changes)) next.delete("page");
+      return next;
+    });
+  }
+
+  const params = {
+    unpaid_only: show === "owed" ? "true" : "",
+    status: STATUSES.includes(show) ? show : "",
+    fine_type: fineType,
+    page,
+    page_size: PAGE_SIZE,
+  };
+  const { data, error, loading } = useApi("/fines", params, reloadKey);
+  const { data: stats } = useApi("/stats", null, reloadKey);
+
+  // Run a backend action, show its message, and reload the list.
+  async function act(doIt, describe) {
+    setNotice(null);
+    try {
+      setNotice(describe(await doIt()));
+    } catch (e) {
+      setNotice({ type: "error", text: e.message });
+    }
+    setReloadKey(k => k + 1);
+  }
+
+  function pay(fine, amount) {
+    act(
+      () => api(`/fines/${fine.fine_id}/payments`, { method: "POST", body: { amount: Number(amount) } }),
+      updated => ({
+        type: "success",
+        text: `${fine.member_name} paid ${money(amount)} toward "${fine.title}". Still owed on this fine: ${money(updated.outstanding)}.`,
+      }),
+    );
+  }
+
+  function waive(fine) {
+    if (!window.confirm(`Forgive the remaining ${money(fine.outstanding)} that ${fine.member_name} owes for "${fine.title}"?`)) return;
+    act(
+      () => api(`/fines/${fine.fine_id}/waive`, { method: "POST" }),
+      () => ({ type: "success", text: `Fine waived: ${fine.member_name} no longer owes anything for "${fine.title}".` }),
+    );
+  }
+
   return (
     <section>
-      <h1>Fines</h1>
-      <p className="muted">Coming soon</p>
+      <div className="desk-head">
+        <div>
+          <h1>Fines</h1>
+          {stats && (
+            <p className="muted">
+              Owed to the library in total: <strong className="owed-total">{money(stats.unpaid_fines_total)}</strong>
+            </p>
+          )}
+        </div>
+        <button type="button" onClick={() => setShowCharge(s => !s)}>
+          {showCharge ? "Close charge form" : "+ Charge a fine"}
+        </button>
+      </div>
+
+      {showCharge && (
+        <ChargeFine
+          onCharged={fine => {
+            setShowCharge(false);
+            setNotice({ type: "success", text: `Charged ${fine.member_name} ${money(fine.amount_assessed)} (${fine.fine_type}) for "${fine.title}".` });
+            setReloadKey(k => k + 1);
+          }}
+        />
+      )}
+
+      <form className="desk-filters card" onSubmit={e => e.preventDefault()}>
+        <div className="field">
+          <label htmlFor="fines-show">Show</label>
+          <select id="fines-show" value={show} onChange={e => update({ show: e.target.value })}>
+            <option value="owed">Still owed (unpaid or part paid)</option>
+            {STATUSES.map(s => <option key={s} value={s}>{s} only</option>)}
+            <option value="all">All fines</option>
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor="fines-type">Type</label>
+          <select id="fines-type" value={fineType} onChange={e => update({ type: e.target.value })}>
+            <option value="">All types</option>
+            {FINE_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+          </select>
+        </div>
+      </form>
+
+      <Notice notice={notice} onClose={() => setNotice(null)} />
+
+      {error && !data && <div className="alert alert-error" role="alert">{error}</div>}
+      {!data && !error && <p className="muted">Loading fines...</p>}
+      {data && data.total === 0 && <p className="muted">No fines match.</p>}
+
+      {data && data.total > 0 && (
+        <>
+          <p><strong>{data.total.toLocaleString()} fine{data.total === 1 ? "" : "s"}</strong></p>
+          <div className={`desk-table-wrap ${loading ? "is-loading" : ""}`}>
+            <table className="desk-table">
+              <thead>
+                <tr>
+                  <th>Member</th>
+                  <th>Book</th>
+                  <th>Type</th>
+                  <th>Date</th>
+                  <th className="num">Charged</th>
+                  <th className="num">Paid</th>
+                  <th className="num">Owed</th>
+                  <th>Status</th>
+                  <th className="num">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.items.map(f => {
+                  const open = f.outstanding > 0 && (f.payment_status === "Unpaid" || f.payment_status === "Partially Paid");
+                  return (
+                    <tr key={f.fine_id}>
+                      <td>
+                        <Link to={`/desk/members/${f.member_id}?tab=fines`}>{f.member_name}</Link>
+                        <span className="muted"> #{f.member_id}</span>
+                      </td>
+                      <td className="loan-title">{f.title}</td>
+                      <td>{f.fine_type}</td>
+                      <td>{niceDate(f.fine_date)}</td>
+                      <td className="num">{money(f.amount_assessed)}</td>
+                      <td className="num">{money(f.amount_paid)}</td>
+                      <td className="num"><strong>{money(f.outstanding)}</strong></td>
+                      <td><StatusBadge status={f.payment_status} /></td>
+                      <td>
+                        {open && (
+                          <div className="row-actions">
+                            <PayForm key={`${f.fine_id}-${f.outstanding}`} fine={f} onPay={pay} />
+                            <button type="button" className="secondary small" onClick={() => waive(f)}>Waive</button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <Pager page={data.page} pages={data.pages} onChange={p => update({ page: p })} />
+        </>
+      )}
     </section>
+  );
+}
+
+// "Charge a fine" (POST /fines). A fine belongs to a loan, so the desk types the
+// copy's barcode and the fine goes on that copy's most recent loan.
+function ChargeFine({ onCharged }) {
+  const [barcode, setBarcode] = useState("");
+  const [fineType, setFineType] = useState("Damaged Book");
+  const [amount, setAmount] = useState("");
+  const [loan, setLoan] = useState(null); // the loan the fine will go on, once found
+  const [notice, setNotice] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  async function findLoan(e) {
+    e.preventDefault();
+    const code = barcode.trim().toUpperCase();
+    if (!code) return;
+    setBusy(true);
+    setNotice(null);
+    setLoan(null);
+    try {
+      const copies = await api("/copies", { params: { barcode: code } });
+      const copy = copies.items[0];
+      if (!copy) {
+        setNotice({ type: "error", text: `Unknown barcode: ${code}.` });
+      } else {
+        const loans = await api("/loans", { params: { copy_id: copy.copy_id, status: "all", page_size: 1 } });
+        if (loans.items.length === 0) setNotice({ type: "warning", text: `"${copy.title}" (${code}) has never been borrowed, so there is no loan to charge.` });
+        else setLoan(loans.items[0]);
+      }
+    } catch (err) {
+      setNotice({ type: "error", text: err.message });
+    }
+    setBusy(false);
+  }
+
+  async function charge(e) {
+    e.preventDefault();
+    setBusy(true);
+    setNotice(null);
+    try {
+      const fine = await api("/fines", {
+        method: "POST",
+        body: { loan_id: loan.loan_id, fine_type: fineType, amount_assessed: Number(amount) },
+      });
+      onCharged(fine);
+    } catch (err) {
+      setNotice({ type: "error", text: err.message });
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="card" style={{ marginBottom: 16 }}>
+      <h2>Charge a fine</h2>
+      <p className="muted">For damage or anything else. Type the copy's barcode; the fine goes on its most recent loan.</p>
+      <Notice notice={notice} />
+
+      <form className="desk-filters" onSubmit={findLoan} style={{ marginBottom: 12 }}>
+        <div className="field grow">
+          <label htmlFor="charge-barcode">Barcode</label>
+          <input
+            id="charge-barcode"
+            className="barcode-input"
+            value={barcode}
+            onChange={e => { setBarcode(e.target.value); setLoan(null); }}
+            placeholder="e.g. LIB100003"
+            autoComplete="off"
+            autoFocus
+          />
+        </div>
+        <button type="submit" className="secondary" disabled={busy || !barcode.trim()}>Find loan</button>
+      </form>
+
+      {loan && (
+        <form onSubmit={charge}>
+          <p>
+            Charging <Link to={`/desk/members/${loan.member_id}`}>{loan.member_name}</Link> (member #{loan.member_id})
+            for <strong>{loan.title}</strong>, borrowed {niceDate(loan.checkout_date)}
+            {loan.return_date ? `, returned ${niceDate(loan.return_date)}` : " (still out)"}.
+          </p>
+          <div className="desk-filters">
+            <div className="field">
+              <label htmlFor="charge-type">Type</label>
+              <select id="charge-type" value={fineType} onChange={e => setFineType(e.target.value)}>
+                {FINE_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="charge-amount">Amount ($)</label>
+              <input
+                id="charge-amount"
+                type="number"
+                step="0.01"
+                min="0.01"
+                value={amount}
+                onChange={e => setAmount(e.target.value)}
+                required
+              />
+            </div>
+            <button type="submit" disabled={busy || !amount}>Charge fine</button>
+          </div>
+        </form>
+      )}
+    </div>
   );
 }

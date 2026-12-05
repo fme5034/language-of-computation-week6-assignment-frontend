@@ -1,11 +1,12 @@
 // Screen 7 of API_REFERENCE.md section 7: fines.
-// GET /fines?unpaid_only=true: who owes what, newest first. Pay (part or all)
-// and Waive buttons on each fine still owed, and a "charge a fine" form for
-// damage and similar (POST /fines). Every amount comes from the backend.
+// GET /fines?unpaid_only=true: who owes what, newest first. A Pay button (part
+// or all) on each fine still owed, supervisor-only Change amount and Waive
+// (they ask which supervisor and require a reason), and a "charge a fine" form
+// for damage and similar (POST /fines). Every amount comes from the backend.
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, money, niceDate } from "../../api.js";
-import { Notice, Pager, PayForm, StatusBadge, useApi } from "./deskParts.jsx";
+import { FineOverrideForm, Notice, OverrideHistory, Pager, PayForm, StatusBadge, useApi } from "./deskParts.jsx";
 import "./desk.css";
 
 const PAGE_SIZE = 25;
@@ -66,12 +67,19 @@ export default function Fines() {
     );
   }
 
-  function waive(fine) {
-    if (!window.confirm(`Forgive the remaining ${money(fine.outstanding)} that ${fine.member_name} owes for "${fine.title}"?`)) return;
-    act(
-      () => api(`/fines/${fine.fine_id}/waive`, { method: "POST" }),
-      () => ({ type: "success", text: `Fine waived: ${fine.member_name} no longer owes anything for "${fine.title}".` }),
-    );
+  // Waive / Change amount: open the supervisor form for one fine.
+  const [fixing, setFixing] = useState(null); // { fine, mode: "waive" | "change" }
+
+  function overrideDone(updated) {
+    const { fine, mode } = fixing;
+    setFixing(null);
+    setNotice({
+      type: "success",
+      text: mode === "waive"
+        ? `Fine waived: ${fine.member_name} no longer owes anything for "${fine.title}".`
+        : `Fine for "${fine.title}" changed from ${money(fine.amount_assessed)} to ${money(updated.amount_assessed)}. Still owed: ${money(updated.outstanding)}.`,
+    });
+    setReloadKey(k => k + 1);
   }
 
   return (
@@ -120,6 +128,16 @@ export default function Fines() {
 
       <Notice notice={notice} onClose={() => setNotice(null)} />
 
+      {fixing && (
+        <FineOverrideForm
+          key={`${fixing.fine.fine_id}-${fixing.mode}`}
+          fine={fixing.fine}
+          mode={fixing.mode}
+          onDone={overrideDone}
+          onCancel={() => setFixing(null)}
+        />
+      )}
+
       {error && !data && <div className="alert alert-error" role="alert">{error}</div>}
       {!data && !error && <p className="muted">Loading fines...</p>}
       {data && data.total === 0 && <p className="muted">No fines match.</p>}
@@ -157,12 +175,16 @@ export default function Fines() {
                       <td className="num">{money(f.amount_assessed)}</td>
                       <td className="num">{money(f.amount_paid)}</td>
                       <td className="num"><strong>{money(f.outstanding)}</strong></td>
-                      <td><StatusBadge status={f.payment_status} /></td>
+                      <td>
+                        <StatusBadge status={f.payment_status} />
+                        {f.overridden && <OverrideHistory fineId={f.fine_id} />}
+                      </td>
                       <td>
                         {open && (
                           <div className="row-actions">
                             <PayForm key={`${f.fine_id}-${f.outstanding}`} fine={f} onPay={pay} />
-                            <button type="button" className="secondary small" onClick={() => waive(f)}>Waive</button>
+                            <button type="button" className="secondary small" onClick={() => { setFixing({ fine: f, mode: "change" }); window.scrollTo(0, 0); }}>Change amount</button>
+                            <button type="button" className="secondary small" onClick={() => { setFixing({ fine: f, mode: "waive" }); window.scrollTo(0, 0); }}>Waive</button>
                           </div>
                         )}
                       </td>

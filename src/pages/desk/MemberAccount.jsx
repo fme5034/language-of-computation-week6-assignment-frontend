@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { api, money, niceDate } from "../../api.js";
-import { Notice, Pager, PayForm, StatusBadge, useApi } from "./deskParts.jsx";
+import { CheckoutRule, FineOverrideForm, Notice, OverrideHistory, Pager, PayForm, StatusBadge, useApi } from "./deskParts.jsx";
 import { MEMBERSHIP_TYPES } from "./Members.jsx";
 import "./desk.css";
 
@@ -94,7 +94,6 @@ export default function MemberAccount() {
               <>
                 <p>{cm.membership_type} <StatusBadge status={cm.membership_status} /></p>
                 <p>{niceDate(cm.start_date)} to {niceDate(cm.expiration_date)}</p>
-                <p className="muted">Fee paid: {money(cm.fee_paid ?? 0)}</p>
               </>
             ) : (
               <p className="muted">No membership covers today.</p>
@@ -105,9 +104,11 @@ export default function MemberAccount() {
         <div className="member-numbers">
           <Stat label="Books out" value={m.open_loans} />
           <Stat label="Overdue" value={m.overdue_loans} tone={m.overdue_loans > 0 ? "bad" : ""} />
+          {m.long_overdue_loans > 0 && <Stat label="90+ days overdue" value={m.long_overdue_loans} tone="bad" />}
           <Stat label="Balance due" value={money(m.balance_due)} tone={m.balance_due > 0 ? "warn" : ""} />
           <Stat label="Open reservations" value={m.open_reservations} />
         </div>
+        <p style={{ marginTop: 0 }}><CheckoutRule rule={m.checkout_rule} /></p>
 
         <div className="form-actions">
           {m.can_borrow && <Link className="button" to={`/desk/checkout?member=${m.member_id}`}>Check out books</Link>}
@@ -245,11 +246,20 @@ function FinesTab({ memberId, reloadKey, act }) {
     reloadKey,
   );
 
-  function waive(fine) {
-    if (!window.confirm(`Forgive the remaining ${money(fine.outstanding)} on this fine?`)) return;
+  // Waive / Change amount: the supervisor form for one fine.
+  const [fixing, setFixing] = useState(null); // { fine, mode: "waive" | "change" }
+
+  function overrideDone(updated) {
+    const { fine, mode } = fixing;
+    setFixing(null);
     act(
-      () => api(`/fines/${fine.fine_id}/waive`, { method: "POST" }),
-      () => ({ type: "success", text: `Fine for "${fine.title}" waived.` }),
+      async () => updated, // already saved by the form; this shows the message and reloads
+      () => ({
+        type: "success",
+        text: mode === "waive"
+          ? `Fine for "${fine.title}" waived.`
+          : `Fine for "${fine.title}" changed from ${money(fine.amount_assessed)} to ${money(updated.amount_assessed)}. Still owed: ${money(updated.outstanding)}.`,
+      }),
     );
   }
 
@@ -271,6 +281,15 @@ function FinesTab({ memberId, reloadKey, act }) {
           Only fines still owed
         </label>
       </div>
+      {fixing && (
+        <FineOverrideForm
+          key={`${fixing.fine.fine_id}-${fixing.mode}`}
+          fine={fixing.fine}
+          mode={fixing.mode}
+          onDone={overrideDone}
+          onCancel={() => setFixing(null)}
+        />
+      )}
       {error && !data && <div className="alert alert-error" role="alert">{error}</div>}
       {!data && !error && <p className="muted">Loading fines...</p>}
       {data && data.total === 0 && <p className="muted">No fines.</p>}
@@ -299,12 +318,16 @@ function FinesTab({ memberId, reloadKey, act }) {
                     <td className="num">{money(f.amount_assessed)}</td>
                     <td className="num">{money(f.amount_paid)}</td>
                     <td className="num"><strong>{money(f.outstanding)}</strong></td>
-                    <td><StatusBadge status={f.payment_status} /></td>
+                    <td>
+                      <StatusBadge status={f.payment_status} />
+                      {f.overridden && <OverrideHistory fineId={f.fine_id} />}
+                    </td>
                     <td>
                       {f.outstanding > 0 && (f.payment_status === "Unpaid" || f.payment_status === "Partially Paid") && (
                         <div className="row-actions">
                           <PayForm key={`${f.fine_id}-${f.outstanding}`} fine={f} onPay={pay} />
-                          <button type="button" className="secondary small" onClick={() => waive(f)}>Waive</button>
+                          <button type="button" className="secondary small" onClick={() => setFixing({ fine: f, mode: "change" })}>Change amount</button>
+                          <button type="button" className="secondary small" onClick={() => setFixing({ fine: f, mode: "waive" })}>Waive</button>
                         </div>
                       )}
                     </td>
@@ -408,7 +431,7 @@ function MembershipsTab({ memberId, reloadKey, act }) {
       () => api(`/members/${memberId}/memberships`, { method: "POST", body: { membership_type: type } }),
       ms => ({
         type: "success",
-        text: `New ${ms.membership_type} membership: ${niceDate(ms.start_date)} to ${niceDate(ms.expiration_date)}, fee ${money(ms.fee_paid ?? 0)}.`,
+        text: `New ${ms.membership_type} membership: ${niceDate(ms.start_date)} to ${niceDate(ms.expiration_date)}.`,
       }),
     );
   }
@@ -436,8 +459,6 @@ function MembershipsTab({ memberId, reloadKey, act }) {
                 <th>Type</th>
                 <th>Start</th>
                 <th>Expires</th>
-                <th className="num">Fee paid</th>
-                <th>Paid on</th>
                 <th>Status</th>
               </tr>
             </thead>
@@ -447,8 +468,6 @@ function MembershipsTab({ memberId, reloadKey, act }) {
                   <td>{ms.membership_type}</td>
                   <td>{niceDate(ms.start_date)}</td>
                   <td>{niceDate(ms.expiration_date)}</td>
-                  <td className="num">{money(ms.fee_paid ?? 0)}</td>
-                  <td>{niceDate(ms.payment_date) || "—"}</td>
                   <td><StatusBadge status={ms.membership_status} /></td>
                 </tr>
               ))}

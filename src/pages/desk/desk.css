@@ -49,6 +49,14 @@ button.small { padding: 4px 10px; font-size: 0.85rem; }
 .barcode-input { font-size: 1.2rem; font-family: ui-monospace, Consolas, monospace; letter-spacing: 0.05em; }
 .small-print { font-size: 0.85rem; margin-top: 16px; }
 
+/* ---------- Supervisor fine changes ---------- */
+.override-form { border-left: 6px solid var(--warning); margin-bottom: 16px; }
+.override-form textarea { width: 100%; font: inherit; }
+.override-history { margin-top: 4px; }
+.override-history ul { margin: 4px 0 0; padding-left: 18px; }
+.badge-button { border: none; cursor: pointer; font: inherit; font-size: 0.8rem; }
+.barcode-off { opacity: 0.6; }
+
 /* ---------- Return desk ---------- */
 .return-result { display: grid; gap: 14px; }
 .hold-alert {

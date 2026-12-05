@@ -10,8 +10,34 @@ Everything the app shows comes from the backend
 which runs at `http://localhost:8000`. The frontend never calculates due
 dates, fines or who may borrow: it shows what the backend decides.
 
-To run it: start the backend first (see its README), then in this folder
-run `npm install` once and `npm run dev`, and open `http://localhost:5173`.
+## Running the app with Docker (recommended)
+
+You only need **Docker Desktop** and **Git**; no Node.js.
+
+1. Open Docker Desktop and wait until it says "Engine running".
+2. Start the backend: in the backend folder, run `docker compose up -d`
+   (see its README; the first time takes a few minutes).
+3. Start the screens: in this folder, run
+
+   ```
+   docker compose up -d --build
+   ```
+
+4. Open **http://localhost:5173**.
+
+To stop the screens: `docker compose down` in this folder (and the same in
+the backend folder to stop the backend). After getting new code with
+`git pull`, run step 3 again so Docker rebuilds the screens.
+
+The backend's address is set in `compose.yaml` (`VITE_API_URL`, default
+`http://localhost:8000`).
+
+## Running it for development (with Node.js)
+
+While changing the code, use Vite's live-reloading server instead: stop the
+Docker version first (`docker compose down`, since both use port 5173),
+then run `npm install` once and `npm run dev`, and open
+`http://localhost:5173`.
 
 ## Lending rules
 

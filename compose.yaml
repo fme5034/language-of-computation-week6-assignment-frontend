@@ -1,0 +1,13 @@
+# The library app's screens in Docker.
+# Start the backend first (docker compose up -d in the backend folder), then
+# in this folder:  docker compose up -d --build
+# and open http://localhost:5173. Stop it with:  docker compose down
+services:
+  web:
+    build:
+      context: .
+      args:
+        VITE_API_URL: http://localhost:8000
+    ports:
+      - "5173:80"
+    restart: unless-stopped

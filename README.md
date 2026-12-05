@@ -12,25 +12,43 @@ dates, fines or who may borrow: it shows what the backend decides.
 
 ## Running the app with Docker (recommended)
 
-You only need **Docker Desktop** and **Git**; no Node.js.
+The whole app runs as **one Docker project, `library-app`**, with three
+parts: the database (`db`) and backend (`api`) from the backend repository,
+and these screens (`web`). You only need **Docker Desktop** and **Git**; no
+Node.js.
 
-1. Open Docker Desktop and wait until it says "Engine running".
-2. Start the backend: in the backend folder, run `docker compose up -d`
-   (see its README; the first time takes a few minutes).
-3. Start the screens: in this folder, run
+1. Put both repositories side by side in the same folder (the backend's
+   setup is included from there, unchanged):
+
+   ```
+   week6-assignment/
+     frontend/                                          <- this repository
+     language-of-computation-week6-assignment-backend/
+   ```
+
+2. Open Docker Desktop and wait until it says "Engine running".
+3. In **this** folder, start everything:
 
    ```
    docker compose up -d --build
    ```
 
-4. Open **http://localhost:5173**.
+   The first time takes a few minutes: it builds both parts and loads the
+   sample data.
+4. Open **http://localhost:5173** (the backend is at http://localhost:8000).
 
-To stop the screens: `docker compose down` in this folder (and the same in
-the backend folder to stop the backend). After getting new code with
-`git pull`, run step 3 again so Docker rebuilds the screens.
+Everyday commands, all run in this folder:
 
-The backend's address is set in `compose.yaml` (`VITE_API_URL`, default
-`http://localhost:8000`).
+| To... | Run |
+|---|---|
+| Stop everything | `docker compose down` |
+| Start again | `docker compose up -d` |
+| After `git pull` in either repository | `docker compose up -d --build` |
+| Put the sample data back as it started | `docker compose exec api python -m app.seed --reset` |
+
+In Docker Desktop, the **Containers** tab shows `library-app` with its three
+parts. If you used to start the backend on its own, run `docker compose down`
+once in the backend folder first, so the two don't both use port 8000.
 
 ## Running it for development (with Node.js)
 

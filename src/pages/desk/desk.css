@@ -47,3 +47,20 @@ button.small { padding: 4px 10px; font-size: 0.85rem; }
 .loan-title { font-weight: 600; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .barcode-input { font-size: 1.2rem; font-family: ui-monospace, Consolas, monospace; letter-spacing: 0.05em; }
+
+/* ---------- Return desk ---------- */
+.return-result { display: grid; gap: 14px; }
+.hold-alert {
+  background: var(--warning-soft); color: var(--text); border: 4px solid var(--warning);
+  border-radius: var(--radius); padding: 18px 20px; box-shadow: var(--shadow);
+  animation: hold-pulse 1.2s ease-in-out 3;
+}
+.hold-alert-title { font-size: 1.6rem; font-weight: 800; color: var(--warning); letter-spacing: 0.03em; }
+.hold-alert-name { font-size: 1.35rem; font-weight: 700; margin: 4px 0 6px; }
+.hold-alert-name span { font-weight: 400; font-size: 1rem; color: var(--muted); }
+@keyframes hold-pulse { 50% { box-shadow: 0 0 0 8px var(--warning-soft); } }
+@media (prefers-reduced-motion: reduce) { .hold-alert { animation: none; } }
+.return-card { border-left: 6px solid var(--success); }
+.return-card.return-late { border-left-color: var(--warning); }
+.return-status { font-size: 1.25rem; font-weight: 700; color: var(--success); }
+.return-late .return-status { color: var(--warning); }

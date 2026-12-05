@@ -53,6 +53,36 @@ export function useApi(path, params, reloadKey = 0) {
   return { data: state.data, error: state.error, loading: state.key !== key };
 }
 
+// "Staff at the desk": who is working, remembered in this browser between
+// visits and shared by the checkout and return desks. "" = not recorded.
+const STAFF_KEY = "desk-staff-id";
+
+export function useStaffChoice() {
+  const [staffId, setStaffId] = useState(() => {
+    try { return localStorage.getItem(STAFF_KEY) ?? ""; } catch { return ""; }
+  });
+  function choose(id) {
+    setStaffId(id);
+    try { localStorage.setItem(STAFF_KEY, id); } catch { /* not available: just don't remember */ }
+  }
+  return [staffId, choose];
+}
+
+export function StaffPicker({ staffId, onChange }) {
+  const { data: staff } = useApi("/staff", { status: "Active" });
+  return (
+    <div className="field" style={{ marginBottom: 0 }}>
+      <label htmlFor="desk-staff">Staff at the desk</label>
+      <select id="desk-staff" value={staffId} onChange={e => onChange(e.target.value)}>
+        <option value="">Not recorded (self-service)</option>
+        {(staff ?? []).map(s => (
+          <option key={s.staff_id} value={s.staff_id}>{s.first_name} {s.last_name}</option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 // A message box: { type: "success" | "warning" | "error", text }.
 export function Notice({ notice, onClose }) {
   if (!notice) return null;

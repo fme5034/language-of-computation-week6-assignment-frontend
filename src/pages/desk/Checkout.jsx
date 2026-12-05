@@ -8,17 +8,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, money, niceDate } from "../../api.js";
-import { Notice, StatusBadge, useApi } from "./deskParts.jsx";
+import { Notice, StaffPicker, StatusBadge, useApi, useStaffChoice } from "./deskParts.jsx";
 import "./desk.css";
-
-const STAFF_KEY = "desk-staff-id";
-
-function loadStaffChoice() {
-  try { return localStorage.getItem(STAFF_KEY) ?? ""; } catch { return ""; }
-}
-function saveStaffChoice(id) {
-  try { localStorage.setItem(STAFF_KEY, id); } catch { /* not available: just don't remember */ }
-}
 
 // Days from the library's "today" to a due date (display only; the backend set the date).
 function daysBetween(from, to) {
@@ -29,8 +20,7 @@ export default function Checkout() {
   const [searchParams, setSearchParams] = useSearchParams();
   const memberId = searchParams.get("member") ?? "";
 
-  const [staffId, setStaffId] = useState(loadStaffChoice);
-  const { data: staff } = useApi("/staff", { status: "Active" });
+  const [staffId, chooseStaff] = useStaffChoice();
   const { data: rules } = useApi("/rules", null);
 
   // Reload the member's summary after each checkout (their "books out" changes).
@@ -46,24 +36,11 @@ export default function Checkout() {
     setSearchParams(id ? { member: String(id) } : {});
   }
 
-  function chooseStaff(id) {
-    setStaffId(id);
-    saveStaffChoice(id);
-  }
-
   return (
     <section>
       <div className="desk-head">
         <h1>Checkout</h1>
-        <div className="field" style={{ marginBottom: 0 }}>
-          <label htmlFor="desk-staff">Staff at the desk</label>
-          <select id="desk-staff" value={staffId} onChange={e => chooseStaff(e.target.value)}>
-            <option value="">Not recorded (self-service)</option>
-            {(staff ?? []).map(s => (
-              <option key={s.staff_id} value={s.staff_id}>{s.first_name} {s.last_name}</option>
-            ))}
-          </select>
-        </div>
+        <StaffPicker staffId={staffId} onChange={chooseStaff} />
       </div>
 
       {!memberId && <FindMember onChoose={chooseMember} />}

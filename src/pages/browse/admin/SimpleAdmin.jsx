@@ -11,7 +11,8 @@ export default function SimpleAdmin({
   endpoint,     // "/categories"
   idKey,        // "category_id"
   nameOf,       // record => text to show in messages
-  fields,       // [{ name, label, type?: "text"|"textarea"|"email"|"date"|"url"|"select", options?, required?, default?, hint? }]
+  fields,       // [{ name, label, type?: "text"|"textarea"|"email"|"date"|"url"|"select"|"checkbox", options?, required?, default?, hint? }]
+                // A "checkbox" field holds "true" or "false" (give it default: "false").
   columns,      // [{ label, render: record => content }]
   canDelete,    // optional: record => true if the Delete button should show
   deleteNote,   // optional: text under the list explaining when delete is possible
@@ -196,6 +197,17 @@ function RecordForm({ record, singular, endpoint, idKey, nameOf, fields, onSaved
 
 function Input({ field, value, onChange, autoFocus }) {
   const id = `f-${field.name}`;
+  if (field.type === "checkbox") {
+    return (
+      <input
+        id={id}
+        type="checkbox"
+        style={{ width: "auto", height: 20, alignSelf: "flex-start" }}
+        checked={value === "true"}
+        onChange={e => onChange({ target: { value: e.target.checked ? "true" : "false" } })}
+      />
+    );
+  }
   if (field.type === "select") {
     return (
       <select id={id} value={value} onChange={onChange}>

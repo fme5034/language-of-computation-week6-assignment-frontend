@@ -18,12 +18,19 @@ export default function AdminStaff() {
         { name: "email", label: "Email", type: "email" },
         { name: "hire_date", label: "Hire date", type: "date" },
         { name: "staff_status", label: "Status", type: "select", options: ["Active", "Inactive"], default: "Active" },
+        {
+          name: "is_supervisor",
+          label: "Supervisor",
+          type: "checkbox",
+          default: "false",
+          hint: "Supervisors may waive or change fees (with a reason).",
+        },
       ]}
       columns={[
         { label: "Name", render: s => <strong>{s.first_name} {s.last_name}</strong> },
         { label: "Job title", render: s => s.job_title ?? "—" },
         {
-          // Only supervisors may waive or change fees (set by the backend).
+          // Only supervisors may waive or change fees (the backend checks it).
           label: "Supervisor",
           render: s => (s.is_supervisor ? <span className="badge badge-good">Supervisor</span> : "—"),
         },

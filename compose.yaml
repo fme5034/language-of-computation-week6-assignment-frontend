@@ -16,7 +16,10 @@
 name: library-app
 
 include:
-  - path: ../language-of-computation-week6-assignment-backend/docker-compose.yml
+  - path:
+      - ../language-of-computation-week6-assignment-backend/docker-compose.yml
+      # Our additions (restart after Docker Desktop restarts); see that file.
+      - backend.override.yaml
 
 services:
   web:

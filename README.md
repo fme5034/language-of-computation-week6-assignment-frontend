@@ -47,7 +47,10 @@ Everyday commands, all run in this folder:
 | Put the sample data back as it started | `docker compose exec api python -m app.seed --reset` |
 
 In Docker Desktop, the **Containers** tab shows `library-app` with its three
-parts. If you used to start the backend on its own, run `docker compose down`
+parts. All three start again by themselves when Docker Desktop restarts
+(`backend.override.yaml` adds this to the backend's parts). If Docker Desktop
+still says "the compose app is no longer running", run `docker compose up -d`
+in this folder. If you used to start the backend on its own, run `docker compose down`
 once in the backend folder first, so the two don't both use port 8000.
 
 ## Running it for development (with Node.js)

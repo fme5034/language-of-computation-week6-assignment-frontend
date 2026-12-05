@@ -1,0 +1,12 @@
+# Small additions to the backend's Docker setup, kept in the frontend
+# repository so the backend's own files never change. Used by compose.yaml.
+#
+# restart: unless-stopped makes the database and backend start again by
+# themselves when Docker Desktop (or the computer) restarts, like the
+# screens do. Without it, Docker Desktop shows "the compose app is no longer
+# running" after a restart until someone runs docker compose up -d.
+services:
+  db:
+    restart: unless-stopped
+  api:
+    restart: unless-stopped

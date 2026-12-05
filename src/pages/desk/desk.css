@@ -57,6 +57,12 @@ button.small { padding: 4px 10px; font-size: 0.85rem; }
 .badge-button { border: none; cursor: pointer; font: inherit; font-size: 0.8rem; }
 .barcode-off { opacity: 0.6; }
 
+/* ---------- 90+ days overdue and purchases ---------- */
+.desk-table tr.long-overdue { background: var(--danger-soft, #fdecec); }
+.desk-table tr.long-overdue td:first-child { box-shadow: inset 4px 0 0 var(--danger); }
+.buy-price { font-size: 1.2rem; }
+.purchases-card { margin-bottom: 16px; }
+
 /* ---------- Return desk ---------- */
 .return-result { display: grid; gap: 14px; }
 .hold-alert {

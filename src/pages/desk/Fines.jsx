@@ -2,11 +2,13 @@
 // GET /fines?unpaid_only=true: who owes what, newest first. A Pay button (part
 // or all) on each fine still owed, supervisor-only Change amount and Waive
 // (they ask which supervisor and require a reason), and a "charge a fine" form
-// for damage and similar (POST /fines). Every amount comes from the backend.
+// for damage and similar (POST /fines). Above the fines: unpaid book purchases
+// (GET /purchases?unpaid_only=true) with Pay and a supervisor-only Change price.
+// Every amount comes from the backend.
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, money, niceDate } from "../../api.js";
-import { FineOverrideForm, Notice, OverrideHistory, Pager, PayForm, StatusBadge, useApi } from "./deskParts.jsx";
+import { FeeOverrideForm, Notice, OverrideHistory, Pager, PayForm, PurchasesTable, StatusBadge, useApi } from "./deskParts.jsx";
 import "./desk.css";
 
 const PAGE_SIZE = 25;
@@ -45,6 +47,18 @@ export default function Fines() {
   };
   const { data, error, loading } = useApi("/fines", params, reloadKey);
   const { data: stats } = useApi("/stats", null, reloadKey);
+  const [purchasePage, setPurchasePage] = useState(1);
+  const purchases = useApi("/purchases", { unpaid_only: "true", page: purchasePage, page_size: 10 }, reloadKey);
+
+  function payPurchase(purchase, amount) {
+    act(
+      () => api(`/purchases/${purchase.purchase_id}/payments`, { method: "POST", body: { amount: Number(amount) } }),
+      updated => ({
+        type: "success",
+        text: `${purchase.member_name} paid ${money(amount)} toward buying "${purchase.title}". Still owed on this purchase: ${money(updated.outstanding)}.`,
+      }),
+    );
+  }
 
   // Run a backend action, show its message, and reload the list.
   async function act(doIt, describe) {
@@ -67,17 +81,19 @@ export default function Fines() {
     );
   }
 
-  // Waive / Change amount: open the supervisor form for one fine.
-  const [fixing, setFixing] = useState(null); // { fine, mode: "waive" | "change" }
+  // Waive / Change amount / Change price: open the supervisor form for one fine or purchase.
+  const [fixing, setFixing] = useState(null); // { fine } or { purchase }, plus mode: "waive" | "change"
 
   function overrideDone(updated) {
-    const { fine, mode } = fixing;
+    const { fine, purchase, mode } = fixing;
     setFixing(null);
     setNotice({
       type: "success",
-      text: mode === "waive"
-        ? `Fine waived: ${fine.member_name} no longer owes anything for "${fine.title}".`
-        : `Fine for "${fine.title}" changed from ${money(fine.amount_assessed)} to ${money(updated.amount_assessed)}. Still owed: ${money(updated.outstanding)}.`,
+      text: purchase
+        ? `Price of "${purchase.title}" changed from ${money(purchase.price)} to ${money(updated.price)}. Still owed: ${money(updated.outstanding)}.`
+        : mode === "waive"
+          ? `Fine waived: ${fine.member_name} no longer owes anything for "${fine.title}".`
+          : `Fine for "${fine.title}" changed from ${money(fine.amount_assessed)} to ${money(updated.amount_assessed)}. Still owed: ${money(updated.outstanding)}.`,
     });
     setReloadKey(k => k + 1);
   }
@@ -89,7 +105,8 @@ export default function Fines() {
           <h1>Fines</h1>
           {stats && (
             <p className="muted">
-              Owed to the library in total: <strong className="owed-total">{money(stats.unpaid_fines_total)}</strong>
+              Owed to the library in fines: <strong className="owed-total">{money(stats.unpaid_fines_total)}</strong>
+              {stats.unpaid_purchases_total > 0 && <> · for bought books: <strong>{money(stats.unpaid_purchases_total)}</strong></>}
             </p>
           )}
         </div>
@@ -129,14 +146,33 @@ export default function Fines() {
       <Notice notice={notice} onClose={() => setNotice(null)} />
 
       {fixing && (
-        <FineOverrideForm
-          key={`${fixing.fine.fine_id}-${fixing.mode}`}
+        <FeeOverrideForm
+          key={fixing.fine ? `f${fixing.fine.fine_id}-${fixing.mode}` : `p${fixing.purchase.purchase_id}`}
           fine={fixing.fine}
+          purchase={fixing.purchase}
           mode={fixing.mode}
           onDone={overrideDone}
           onCancel={() => setFixing(null)}
         />
       )}
+
+      {purchases.error && !purchases.data && <div className="alert alert-error" role="alert">{purchases.error}</div>}
+      {purchases.data && purchases.data.total > 0 && (
+        <div className="card purchases-card">
+          <h2>Bought books still owed ({purchases.data.total})</h2>
+          <p className="muted">Books 90+ days overdue that the member chose to buy. The price counts in what they owe until it's paid.</p>
+          <PurchasesTable
+            data={purchases.data}
+            loading={purchases.loading}
+            showMember
+            onPay={payPurchase}
+            onChangePrice={p => { setFixing({ purchase: p, mode: "change" }); window.scrollTo(0, 0); }}
+          />
+          <Pager page={purchases.data.page} pages={purchases.data.pages} onChange={setPurchasePage} />
+        </div>
+      )}
+
+      <h2>Fines</h2>
 
       {error && !data && <div className="alert alert-error" role="alert">{error}</div>}
       {!data && !error && <p className="muted">Loading fines...</p>}

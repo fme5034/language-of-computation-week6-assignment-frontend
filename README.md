@@ -72,6 +72,14 @@ environment). Based on the backend's
 8. **Not tested:** many people using one shared backend at the same time,
    screen readers and other accessibility tools, and phones and tablets.
 
+## Future enhancements
+
+Ideas we have decided **not** to build now, kept here for later.
+
+| Enhancement | Why it would help | Decided |
+|---|---|---|
+| **Staff sign-in** (each staff member logs in with their own account and password) | Fee overrides are limited to supervisors, but without sign-in anyone can choose a supervisor's name in the form (see Limitations, item 3). With sign-in, the app would know who is really at the desk, record them automatically on checkouts, returns and overrides, and only show supervisor actions to supervisors. Needs work on both the backend (accounts, passwords, sessions) and the frontend (a sign-in screen). | December 5, 2026: not at this time |
+
 ## Vite template notes
 
 This project started from the React + Vite template, with some Oxlint

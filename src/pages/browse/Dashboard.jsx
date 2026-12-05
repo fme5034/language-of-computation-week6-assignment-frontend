@@ -61,11 +61,25 @@ export default function Dashboard() {
               tone={stats.overdue_loans > 0 ? "bad" : ""}
             />
             <Tile
+              to="/desk/overdue?show=long"
+              value={count(stats.long_overdue_loans)}
+              label="90+ days overdue"
+              sub="These block checkout until bought or returned"
+              tone={stats.long_overdue_loans > 0 ? "bad" : ""}
+            />
+            <Tile
               to="/desk/fines"
               value={money(stats.unpaid_fines_total)}
               label="Unpaid fines"
               sub="See who owes what"
               tone={stats.unpaid_fines_total > 0 ? "warn" : ""}
+            />
+            <Tile
+              to="/desk/fines"
+              value={money(stats.unpaid_purchases_total)}
+              label="Unpaid book purchases"
+              sub="Books bought but not yet paid for"
+              tone={stats.unpaid_purchases_total > 0 ? "warn" : ""}
             />
             <Tile to="/desk/reservations" value={count(stats.waiting_reservations)} label="Holds waiting" sub="Members in a queue" />
             <Tile

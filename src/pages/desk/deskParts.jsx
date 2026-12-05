@@ -83,6 +83,27 @@ export function StaffPicker({ staffId, onChange }) {
   );
 }
 
+// Amount box + Pay button for one fine. Starts at what's still owed.
+// Give it key={`${fine_id}-${outstanding}`} so it resets after a payment.
+export function PayForm({ fine, onPay }) {
+  const [amount, setAmount] = useState(String(fine.outstanding));
+  return (
+    <form className="pay-form" onSubmit={e => { e.preventDefault(); onPay(fine, amount); }}>
+      <label htmlFor={`pay-${fine.fine_id}`} className="visually-hidden">Amount to pay</label>
+      <input
+        id={`pay-${fine.fine_id}`}
+        type="number"
+        step="0.01"
+        min="0.01"
+        value={amount}
+        onChange={e => setAmount(e.target.value)}
+        required
+      />
+      <button type="submit" className="small">Pay</button>
+    </form>
+  );
+}
+
 // A message box: { type: "success" | "warning" | "error", text }.
 export function Notice({ notice, onClose }) {
   if (!notice) return null;

@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { api, money, niceDate } from "../../api.js";
-import { Notice, Pager, StatusBadge, useApi } from "./deskParts.jsx";
+import { Notice, Pager, PayForm, StatusBadge, useApi } from "./deskParts.jsx";
 import { MEMBERSHIP_TYPES } from "./Members.jsx";
 import "./desk.css";
 
@@ -303,7 +303,7 @@ function FinesTab({ memberId, reloadKey, act }) {
                     <td>
                       {f.outstanding > 0 && (f.payment_status === "Unpaid" || f.payment_status === "Partially Paid") && (
                         <div className="row-actions">
-                          <PayForm fine={f} onPay={pay} />
+                          <PayForm key={`${f.fine_id}-${f.outstanding}`} fine={f} onPay={pay} />
                           <button type="button" className="secondary small" onClick={() => waive(f)}>Waive</button>
                         </div>
                       )}
@@ -317,25 +317,6 @@ function FinesTab({ memberId, reloadKey, act }) {
         </>
       )}
     </>
-  );
-}
-
-function PayForm({ fine, onPay }) {
-  const [amount, setAmount] = useState(String(fine.outstanding));
-  return (
-    <form className="pay-form" onSubmit={e => { e.preventDefault(); onPay(fine, amount); }}>
-      <label htmlFor={`pay-${fine.fine_id}`} className="visually-hidden">Amount to pay</label>
-      <input
-        id={`pay-${fine.fine_id}`}
-        type="number"
-        step="0.01"
-        min="0.01"
-        value={amount}
-        onChange={e => setAmount(e.target.value)}
-        required
-      />
-      <button type="submit" className="small">Pay</button>
-    </form>
   );
 }
 

@@ -1,11 +1,15 @@
 // Screen 3 of API_REFERENCE.md section 7, part 2: one member's account.
 // Header from GET /members/{id} (status, membership, can_borrow and its
-// blockers, balance due), then tabs for loans, history, fines, reservations
-// and memberships. Every number and rule comes from the backend.
+// blockers, balance due, fee rule), then tabs for loans, history, fines,
+// purchases, reservations and memberships. Loans 90+ days overdue get a
+// "Buy this book" button. Every number and rule comes from the backend.
 import { useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { api, money, niceDate } from "../../api.js";
-import { Notice, Pager, PayForm, StatusBadge, useApi } from "./deskParts.jsx";
+import {
+  BuyBookForm, CheckoutRule, FeeOverrideForm, Notice, OverrideHistory, Pager, PayForm, PurchasesTable, StatusBadge,
+  boughtMessage, isLongOverdue, useApi,
+} from "./deskParts.jsx";
 import { MEMBERSHIP_TYPES } from "./Members.jsx";
 import "./desk.css";
 
@@ -13,6 +17,7 @@ const TABS = [
   { id: "loans", label: "Current loans" },
   { id: "history", label: "Loan history" },
   { id: "fines", label: "Fines" },
+  { id: "purchases", label: "Purchases" },
   { id: "reservations", label: "Reservations" },
   { id: "memberships", label: "Memberships" },
 ];
@@ -94,7 +99,6 @@ export default function MemberAccount() {
               <>
                 <p>{cm.membership_type} <StatusBadge status={cm.membership_status} /></p>
                 <p>{niceDate(cm.start_date)} to {niceDate(cm.expiration_date)}</p>
-                <p className="muted">Fee paid: {money(cm.fee_paid ?? 0)}</p>
               </>
             ) : (
               <p className="muted">No membership covers today.</p>
@@ -105,9 +109,11 @@ export default function MemberAccount() {
         <div className="member-numbers">
           <Stat label="Books out" value={m.open_loans} />
           <Stat label="Overdue" value={m.overdue_loans} tone={m.overdue_loans > 0 ? "bad" : ""} />
+          {m.long_overdue_loans > 0 && <Stat label="90+ days overdue" value={m.long_overdue_loans} tone="bad" />}
           <Stat label="Balance due" value={money(m.balance_due)} tone={m.balance_due > 0 ? "warn" : ""} />
           <Stat label="Open reservations" value={m.open_reservations} />
         </div>
+        <p style={{ marginTop: 0 }}><CheckoutRule rule={m.checkout_rule} /></p>
 
         <div className="form-actions">
           {m.can_borrow && <Link className="button" to={`/desk/checkout?member=${m.member_id}`}>Check out books</Link>}
@@ -142,6 +148,7 @@ export default function MemberAccount() {
       {tab === "loans" && <LoansTab memberId={memberId} status="open" reloadKey={reloadKey} act={act} />}
       {tab === "history" && <LoansTab memberId={memberId} status="all" reloadKey={reloadKey} act={act} />}
       {tab === "fines" && <FinesTab memberId={memberId} reloadKey={reloadKey} act={act} />}
+      {tab === "purchases" && <PurchasesTab memberId={memberId} reloadKey={reloadKey} act={act} />}
       {tab === "reservations" && <ReservationsTab memberId={memberId} reloadKey={reloadKey} act={act} />}
       {tab === "memberships" && <MembershipsTab memberId={memberId} reloadKey={reloadKey} act={act} />}
     </section>
@@ -162,7 +169,14 @@ function Stat({ label, value, tone = "" }) {
 function LoansTab({ memberId, status, reloadKey, act }) {
   const [page, setPage] = useState(1);
   const { data, error, loading } = useApi(`/members/${memberId}/loans`, { status, page, page_size: 20 }, reloadKey);
+  const { data: rules } = useApi("/rules", null);
   const current = status === "open";
+  const [buying, setBuying] = useState(null); // the loan being bought
+
+  function bought(result) {
+    setBuying(null);
+    act(async () => result, boughtMessage); // already saved by the form; show the message and reload
+  }
 
   function returnLoan(loan) {
     act(
@@ -189,6 +203,7 @@ function LoansTab({ memberId, status, reloadKey, act }) {
 
   return (
     <>
+      {buying && <BuyBookForm key={buying.loan_id} loan={buying} onDone={bought} onCancel={() => setBuying(null)} />}
       <div className={`desk-table-wrap ${loading ? "is-loading" : ""}`}>
         <table className="desk-table">
           <thead>
@@ -204,28 +219,35 @@ function LoansTab({ memberId, status, reloadKey, act }) {
             </tr>
           </thead>
           <tbody>
-            {data.items.map(l => (
-              <tr key={l.loan_id}>
-                <td className="loan-title"><Link to={`/books/${l.book_id}`}>{l.title}</Link></td>
-                <td>{l.barcode}</td>
-                <td>{niceDate(l.checkout_date)}</td>
-                <td>{niceDate(l.due_date)}</td>
-                {!current && <td>{niceDate(l.return_date) || "—"}</td>}
-                <td className="num">{l.renewal_count}</td>
-                <td>
-                  <StatusBadge status={l.loan_status} />
-                  {l.days_overdue > 0 && <span className="muted"> {l.days_overdue} days</span>}
-                </td>
-                {current && (
+            {data.items.map(l => {
+              const long = current && isLongOverdue(l, rules);
+              return (
+                <tr key={l.loan_id} className={long ? "long-overdue" : ""}>
+                  <td className="loan-title"><Link to={`/books/${l.book_id}`}>{l.title}</Link></td>
+                  <td>{l.barcode}</td>
+                  <td>{niceDate(l.checkout_date)}</td>
+                  <td>{niceDate(l.due_date)}</td>
+                  {!current && <td>{niceDate(l.return_date) || "—"}</td>}
+                  <td className="num">{l.renewal_count}</td>
                   <td>
-                    <div className="row-actions">
-                      <button type="button" className="secondary small" onClick={() => renewLoan(l)}>Renew</button>
-                      <button type="button" className="small" onClick={() => returnLoan(l)}>Return</button>
-                    </div>
+                    <StatusBadge status={l.loan_status} />
+                    {l.days_overdue > 0 && <span className="muted"> {l.days_overdue} days</span>}
+                    {long && <div className="small-print" style={{ marginTop: 2 }}><strong>{rules.long_overdue_days}+ days: blocks checkout</strong></div>}
                   </td>
-                )}
-              </tr>
-            ))}
+                  {current && (
+                    <td>
+                      <div className="row-actions">
+                        {long && (
+                          <button type="button" className="small" onClick={() => setBuying(l)}>Buy this book</button>
+                        )}
+                        <button type="button" className="secondary small" onClick={() => renewLoan(l)}>Renew</button>
+                        <button type="button" className="small" onClick={() => returnLoan(l)}>Return</button>
+                      </div>
+                    </td>
+                  )}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -245,11 +267,20 @@ function FinesTab({ memberId, reloadKey, act }) {
     reloadKey,
   );
 
-  function waive(fine) {
-    if (!window.confirm(`Forgive the remaining ${money(fine.outstanding)} on this fine?`)) return;
+  // Waive / Change amount: the supervisor form for one fine.
+  const [fixing, setFixing] = useState(null); // { fine, mode: "waive" | "change" }
+
+  function overrideDone(updated) {
+    const { fine, mode } = fixing;
+    setFixing(null);
     act(
-      () => api(`/fines/${fine.fine_id}/waive`, { method: "POST" }),
-      () => ({ type: "success", text: `Fine for "${fine.title}" waived.` }),
+      async () => updated, // already saved by the form; this shows the message and reloads
+      () => ({
+        type: "success",
+        text: mode === "waive"
+          ? `Fine for "${fine.title}" waived.`
+          : `Fine for "${fine.title}" changed from ${money(fine.amount_assessed)} to ${money(updated.amount_assessed)}. Still owed: ${money(updated.outstanding)}.`,
+      }),
     );
   }
 
@@ -271,6 +302,15 @@ function FinesTab({ memberId, reloadKey, act }) {
           Only fines still owed
         </label>
       </div>
+      {fixing && (
+        <FeeOverrideForm
+          key={`${fixing.fine.fine_id}-${fixing.mode}`}
+          fine={fixing.fine}
+          mode={fixing.mode}
+          onDone={overrideDone}
+          onCancel={() => setFixing(null)}
+        />
+      )}
       {error && !data && <div className="alert alert-error" role="alert">{error}</div>}
       {!data && !error && <p className="muted">Loading fines...</p>}
       {data && data.total === 0 && <p className="muted">No fines.</p>}
@@ -299,12 +339,16 @@ function FinesTab({ memberId, reloadKey, act }) {
                     <td className="num">{money(f.amount_assessed)}</td>
                     <td className="num">{money(f.amount_paid)}</td>
                     <td className="num"><strong>{money(f.outstanding)}</strong></td>
-                    <td><StatusBadge status={f.payment_status} /></td>
+                    <td>
+                      <StatusBadge status={f.payment_status} />
+                      {f.overridden && <OverrideHistory fineId={f.fine_id} />}
+                    </td>
                     <td>
                       {f.outstanding > 0 && (f.payment_status === "Unpaid" || f.payment_status === "Partially Paid") && (
                         <div className="row-actions">
                           <PayForm key={`${f.fine_id}-${f.outstanding}`} fine={f} onPay={pay} />
-                          <button type="button" className="secondary small" onClick={() => waive(f)}>Waive</button>
+                          <button type="button" className="secondary small" onClick={() => setFixing({ fine: f, mode: "change" })}>Change amount</button>
+                          <button type="button" className="secondary small" onClick={() => setFixing({ fine: f, mode: "waive" })}>Waive</button>
                         </div>
                       )}
                     </td>
@@ -316,6 +360,59 @@ function FinesTab({ memberId, reloadKey, act }) {
           <Pager page={data.page} pages={data.pages} onChange={setPage} />
         </>
       )}
+    </>
+  );
+}
+
+// ---------- Purchases (books bought because they were 90+ days overdue) ----------
+
+function PurchasesTab({ memberId, reloadKey, act }) {
+  const [page, setPage] = useState(1);
+  const [unpaidOnly, setUnpaidOnly] = useState(false);
+  const { data, error, loading } = useApi(
+    `/members/${memberId}/purchases`,
+    { unpaid_only: unpaidOnly ? "true" : "", page, page_size: 20 },
+    reloadKey,
+  );
+  const [fixing, setFixing] = useState(null); // the purchase whose price a supervisor is changing
+
+  function pay(purchase, amount) {
+    act(
+      () => api(`/purchases/${purchase.purchase_id}/payments`, { method: "POST", body: { amount: Number(amount) } }),
+      updated => ({
+        type: "success",
+        text: `Payment of ${money(amount)} recorded for "${purchase.title}". Still owed on this purchase: ${money(updated.outstanding)}.`,
+      }),
+    );
+  }
+
+  function priceChanged(updated) {
+    const p = fixing;
+    setFixing(null);
+    act(async () => updated, () => ({
+      type: "success",
+      text: `Price of "${p.title}" changed from ${money(p.price)} to ${money(updated.price)}. Still owed: ${money(updated.outstanding)}.`,
+    }));
+  }
+
+  return (
+    <>
+      <div className="tab-tools">
+        <label>
+          <input type="checkbox" checked={unpaidOnly} onChange={e => { setUnpaidOnly(e.target.checked); setPage(1); }} />{" "}
+          Only purchases still owed
+        </label>
+      </div>
+      {fixing && (
+        <FeeOverrideForm key={fixing.purchase_id} purchase={fixing} mode="change" onDone={priceChanged} onCancel={() => setFixing(null)} />
+      )}
+      {error && !data && <div className="alert alert-error" role="alert">{error}</div>}
+      {!data && !error && <p className="muted">Loading purchases...</p>}
+      {data && data.total === 0 && (
+        <p className="muted">No books bought. A book can be bought from the Current loans tab once it is 90 or more days overdue.</p>
+      )}
+      {data && data.total > 0 && <PurchasesTable data={data} loading={loading} onPay={pay} onChangePrice={setFixing} />}
+      {data && <Pager page={data.page} pages={data.pages} onChange={setPage} />}
     </>
   );
 }
@@ -408,7 +505,7 @@ function MembershipsTab({ memberId, reloadKey, act }) {
       () => api(`/members/${memberId}/memberships`, { method: "POST", body: { membership_type: type } }),
       ms => ({
         type: "success",
-        text: `New ${ms.membership_type} membership: ${niceDate(ms.start_date)} to ${niceDate(ms.expiration_date)}, fee ${money(ms.fee_paid ?? 0)}.`,
+        text: `New ${ms.membership_type} membership: ${niceDate(ms.start_date)} to ${niceDate(ms.expiration_date)}.`,
       }),
     );
   }
@@ -436,8 +533,6 @@ function MembershipsTab({ memberId, reloadKey, act }) {
                 <th>Type</th>
                 <th>Start</th>
                 <th>Expires</th>
-                <th className="num">Fee paid</th>
-                <th>Paid on</th>
                 <th>Status</th>
               </tr>
             </thead>
@@ -447,8 +542,6 @@ function MembershipsTab({ memberId, reloadKey, act }) {
                   <td>{ms.membership_type}</td>
                   <td>{niceDate(ms.start_date)}</td>
                   <td>{niceDate(ms.expiration_date)}</td>
-                  <td className="num">{money(ms.fee_paid ?? 0)}</td>
-                  <td>{niceDate(ms.payment_date) || "—"}</td>
                   <td><StatusBadge status={ms.membership_status} /></td>
                 </tr>
               ))}

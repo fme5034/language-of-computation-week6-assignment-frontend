@@ -1,11 +1,14 @@
 // Screen 7 of API_REFERENCE.md section 7: fines.
-// GET /fines?unpaid_only=true: who owes what, newest first. Pay (part or all)
-// and Waive buttons on each fine still owed, and a "charge a fine" form for
-// damage and similar (POST /fines). Every amount comes from the backend.
+// GET /fines?unpaid_only=true: who owes what, newest first. A Pay button (part
+// or all) on each fine still owed, supervisor-only Change amount and Waive
+// (they ask which supervisor and require a reason), and a "charge a fine" form
+// for damage and similar (POST /fines). Above the fines: unpaid book purchases
+// (GET /purchases?unpaid_only=true) with Pay and a supervisor-only Change price.
+// Every amount comes from the backend.
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, money, niceDate } from "../../api.js";
-import { Notice, Pager, PayForm, StatusBadge, useApi } from "./deskParts.jsx";
+import { FeeOverrideForm, Notice, OverrideHistory, Pager, PayForm, PurchasesTable, StatusBadge, useApi } from "./deskParts.jsx";
 import "./desk.css";
 
 const PAGE_SIZE = 25;
@@ -44,6 +47,18 @@ export default function Fines() {
   };
   const { data, error, loading } = useApi("/fines", params, reloadKey);
   const { data: stats } = useApi("/stats", null, reloadKey);
+  const [purchasePage, setPurchasePage] = useState(1);
+  const purchases = useApi("/purchases", { unpaid_only: "true", page: purchasePage, page_size: 10 }, reloadKey);
+
+  function payPurchase(purchase, amount) {
+    act(
+      () => api(`/purchases/${purchase.purchase_id}/payments`, { method: "POST", body: { amount: Number(amount) } }),
+      updated => ({
+        type: "success",
+        text: `${purchase.member_name} paid ${money(amount)} toward buying "${purchase.title}". Still owed on this purchase: ${money(updated.outstanding)}.`,
+      }),
+    );
+  }
 
   // Run a backend action, show its message, and reload the list.
   async function act(doIt, describe) {
@@ -66,12 +81,21 @@ export default function Fines() {
     );
   }
 
-  function waive(fine) {
-    if (!window.confirm(`Forgive the remaining ${money(fine.outstanding)} that ${fine.member_name} owes for "${fine.title}"?`)) return;
-    act(
-      () => api(`/fines/${fine.fine_id}/waive`, { method: "POST" }),
-      () => ({ type: "success", text: `Fine waived: ${fine.member_name} no longer owes anything for "${fine.title}".` }),
-    );
+  // Waive / Change amount / Change price: open the supervisor form for one fine or purchase.
+  const [fixing, setFixing] = useState(null); // { fine } or { purchase }, plus mode: "waive" | "change"
+
+  function overrideDone(updated) {
+    const { fine, purchase, mode } = fixing;
+    setFixing(null);
+    setNotice({
+      type: "success",
+      text: purchase
+        ? `Price of "${purchase.title}" changed from ${money(purchase.price)} to ${money(updated.price)}. Still owed: ${money(updated.outstanding)}.`
+        : mode === "waive"
+          ? `Fine waived: ${fine.member_name} no longer owes anything for "${fine.title}".`
+          : `Fine for "${fine.title}" changed from ${money(fine.amount_assessed)} to ${money(updated.amount_assessed)}. Still owed: ${money(updated.outstanding)}.`,
+    });
+    setReloadKey(k => k + 1);
   }
 
   return (
@@ -81,7 +105,8 @@ export default function Fines() {
           <h1>Fines</h1>
           {stats && (
             <p className="muted">
-              Owed to the library in total: <strong className="owed-total">{money(stats.unpaid_fines_total)}</strong>
+              Owed to the library in fines: <strong className="owed-total">{money(stats.unpaid_fines_total)}</strong>
+              {stats.unpaid_purchases_total > 0 && <> · for bought books: <strong>{money(stats.unpaid_purchases_total)}</strong></>}
             </p>
           )}
         </div>
@@ -120,6 +145,35 @@ export default function Fines() {
 
       <Notice notice={notice} onClose={() => setNotice(null)} />
 
+      {fixing && (
+        <FeeOverrideForm
+          key={fixing.fine ? `f${fixing.fine.fine_id}-${fixing.mode}` : `p${fixing.purchase.purchase_id}`}
+          fine={fixing.fine}
+          purchase={fixing.purchase}
+          mode={fixing.mode}
+          onDone={overrideDone}
+          onCancel={() => setFixing(null)}
+        />
+      )}
+
+      {purchases.error && !purchases.data && <div className="alert alert-error" role="alert">{purchases.error}</div>}
+      {purchases.data && purchases.data.total > 0 && (
+        <div className="card purchases-card">
+          <h2>Bought books still owed ({purchases.data.total})</h2>
+          <p className="muted">Books 90+ days overdue that the member chose to buy. The price counts in what they owe until it's paid.</p>
+          <PurchasesTable
+            data={purchases.data}
+            loading={purchases.loading}
+            showMember
+            onPay={payPurchase}
+            onChangePrice={p => { setFixing({ purchase: p, mode: "change" }); window.scrollTo(0, 0); }}
+          />
+          <Pager page={purchases.data.page} pages={purchases.data.pages} onChange={setPurchasePage} />
+        </div>
+      )}
+
+      <h2>Fines</h2>
+
       {error && !data && <div className="alert alert-error" role="alert">{error}</div>}
       {!data && !error && <p className="muted">Loading fines...</p>}
       {data && data.total === 0 && <p className="muted">No fines match.</p>}
@@ -157,12 +211,16 @@ export default function Fines() {
                       <td className="num">{money(f.amount_assessed)}</td>
                       <td className="num">{money(f.amount_paid)}</td>
                       <td className="num"><strong>{money(f.outstanding)}</strong></td>
-                      <td><StatusBadge status={f.payment_status} /></td>
+                      <td>
+                        <StatusBadge status={f.payment_status} />
+                        {f.overridden && <OverrideHistory fineId={f.fine_id} />}
+                      </td>
                       <td>
                         {open && (
                           <div className="row-actions">
                             <PayForm key={`${f.fine_id}-${f.outstanding}`} fine={f} onPay={pay} />
-                            <button type="button" className="secondary small" onClick={() => waive(f)}>Waive</button>
+                            <button type="button" className="secondary small" onClick={() => { setFixing({ fine: f, mode: "change" }); window.scrollTo(0, 0); }}>Change amount</button>
+                            <button type="button" className="secondary small" onClick={() => { setFixing({ fine: f, mode: "waive" }); window.scrollTo(0, 0); }}>Waive</button>
                           </div>
                         )}
                       </td>

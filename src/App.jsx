@@ -1,6 +1,6 @@
 // The app's frame: the menu at the top and which page shows for each address.
 // Shared file (owned by Person A).
-import { NavLink, Route, Routes } from "react-router-dom";
+import { NavLink, Route, Routes, useLocation } from "react-router-dom";
 import BackendStatus from "./components/BackendStatus.jsx";
 import Catalog from "./pages/browse/Catalog.jsx";
 import BookDetail from "./pages/browse/BookDetail.jsx";
@@ -24,28 +24,33 @@ const deskLinks = [
   { to: "/desk/reservations", label: "Reservations" },
 ];
 
-function MenuGroup({ title, links }) {
+// One section of the menu: a header (Browse or Desk) with its screens as
+// tabs underneath. The section you're in is highlighted.
+function MenuGroup({ title, links, current }) {
   return (
-    <div className="menu-group">
+    <div className={`menu-group ${current ? "menu-group-current" : ""}`}>
       <span className="menu-title">{title}</span>
-      {links.map(l => (
-        <NavLink key={l.to} to={l.to} end={l.end}>
-          {l.label}
-        </NavLink>
-      ))}
+      <div className="menu-tabs">
+        {links.map(l => (
+          <NavLink key={l.to} to={l.to} end={l.end}>
+            {l.label}
+          </NavLink>
+        ))}
+      </div>
     </div>
   );
 }
 
 export default function App() {
+  const inDesk = useLocation().pathname.startsWith("/desk");
   return (
     <>
       <header className="site-header">
         <div className="container header-inner">
           <NavLink to="/" className="brand">Library</NavLink>
           <nav className="menu">
-            <MenuGroup title="Browse" links={browseLinks} />
-            <MenuGroup title="Desk" links={deskLinks} />
+            <MenuGroup title="Browse" links={browseLinks} current={!inDesk} />
+            <MenuGroup title="Desk" links={deskLinks} current={inDesk} />
           </nav>
         </div>
       </header>

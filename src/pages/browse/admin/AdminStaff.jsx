@@ -22,6 +22,11 @@ export default function AdminStaff() {
       columns={[
         { label: "Name", render: s => <strong>{s.first_name} {s.last_name}</strong> },
         { label: "Job title", render: s => s.job_title ?? "—" },
+        {
+          // Only supervisors may waive or change fees (set by the backend).
+          label: "Supervisor",
+          render: s => (s.is_supervisor ? <span className="badge badge-good">Supervisor</span> : "—"),
+        },
         { label: "Email", render: s => s.email ?? "—" },
         { label: "Hired", render: s => niceDate(s.hire_date) ?? "—" },
         {

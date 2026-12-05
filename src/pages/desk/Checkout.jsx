@@ -1,14 +1,16 @@
 // Screen 4 of API_REFERENCE.md section 7: the checkout desk.
 // 1. Find the member (search, or type a member number).
-// 2. Show their summary; if they can't borrow, show why in red (a checkout is still
-//    sent, so the backend's own refusal message appears too).
+// 2. Show their summary: fee balance and checkout rule. If they can't borrow,
+//    show every reason in red and turn checkout off (a hard stop with no
+//    override, section 5 of API_REFERENCE.md).
 // 3. Optional "staff at desk" picker, remembered between visits.
-// 4. Type or scan a barcode, press Enter → POST /loans. Refusals show the backend's message.
+// 4. Type or scan a barcode, press Enter → POST /loans. Refusals show the backend's message
+//    (e.g. "one book at a time" after their first book this visit).
 // The member can come from the address too: /desk/checkout?member=58
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, money, niceDate } from "../../api.js";
-import { Notice, StaffPicker, StatusBadge, useApi, useStaffChoice } from "./deskParts.jsx";
+import { CheckoutRule, Notice, StaffPicker, StatusBadge, useApi, useStaffChoice } from "./deskParts.jsx";
 import "./desk.css";
 
 // Days from the library's "today" to a due date (display only; the backend set the date).
@@ -55,7 +57,7 @@ export default function Checkout() {
 
       {shownMember && (
         <>
-          <MemberSummary member={shownMember} maxLoans={rules?.max_open_loans} onChange={() => chooseMember("")} />
+          <MemberSummary member={shownMember} onChange={() => chooseMember("")} />
           <BarcodeBox
             member={shownMember}
             staffId={staffId}
@@ -143,7 +145,7 @@ function FindMember({ onChoose }) {
 
 // ---------- Step 2: who is borrowing ----------
 
-function MemberSummary({ member: m, maxLoans, onChange }) {
+function MemberSummary({ member: m, onChange }) {
   return (
     <div className="card member-header">
       <div className="desk-head" style={{ marginBottom: 8 }}>
@@ -162,24 +164,31 @@ function MemberSummary({ member: m, maxLoans, onChange }) {
         <div className="alert alert-success borrow-ok" role="status">✓ Can borrow</div>
       ) : (
         <div className="alert alert-error borrow-blocked" role="alert">
-          <strong>⚠ Can't borrow. Checkouts for this member will be refused.</strong>
+          <strong>⚠ Can't check out. Checkout is turned off for this member.</strong>
           <ul>{m.borrow_blockers.map(b => <li key={b}>{b}</li>)}</ul>
         </div>
       )}
 
       <div className="member-numbers" style={{ marginBottom: 0 }}>
+        <div className={`card member-number ${m.balance_due > 0 ? "tone-warn" : ""}`}>
+          <span className="value">{money(m.balance_due)}</span>
+          <span className="muted">Fee balance</span>
+          <span style={{ marginTop: 4 }}><CheckoutRule rule={m.checkout_rule} /></span>
+        </div>
         <div className="card member-number">
-          <span className="value">{m.open_loans}{maxLoans ? ` of ${maxLoans}` : ""}</span>
+          <span className="value">{m.open_loans}</span>
           <span className="muted">Books out</span>
         </div>
         <div className={`card member-number ${m.overdue_loans > 0 ? "tone-bad" : ""}`}>
           <span className="value">{m.overdue_loans}</span>
           <span className="muted">Overdue</span>
         </div>
-        <div className={`card member-number ${m.balance_due > 0 ? "tone-warn" : ""}`}>
-          <span className="value">{money(m.balance_due)}</span>
-          <span className="muted">Balance due</span>
-        </div>
+        {m.long_overdue_loans > 0 && (
+          <div className="card member-number tone-bad">
+            <span className="value">{m.long_overdue_loans}</span>
+            <span className="muted">90+ days overdue</span>
+          </div>
+        )}
         <div className="card member-number">
           <span className="value">{m.open_reservations}</span>
           <span className="muted">Open reservations</span>
@@ -218,24 +227,34 @@ function BarcodeBox({ member, staffId, onCheckedOut }) {
     inputRef.current?.focus();
   }
 
+  // Hard stop: the backend says this member can't check out right now.
+  const off = !member.can_borrow;
+
   return (
-    <div className="card" style={{ marginBottom: 16 }}>
-      <form className="desk-filters" onSubmit={submit} style={{ marginBottom: notice ? 12 : 0 }}>
+    <div className={`card ${off ? "barcode-off" : ""}`} style={{ marginBottom: 16 }}>
+      <form className="desk-filters" onSubmit={submit} style={{ marginBottom: notice || off ? 12 : 0 }}>
         <div className="field grow">
           <label htmlFor="barcode">Barcode</label>
           <input
             id="barcode"
             ref={inputRef}
             className="barcode-input"
-            placeholder="Scan or type a barcode, then Enter (e.g. LIB100002)"
+            placeholder={off ? "Checkout is turned off for this member" : "Scan or type a barcode, then Enter (e.g. LIB100002)"}
             value={barcode}
             onChange={e => setBarcode(e.target.value)}
+            disabled={off}
             autoFocus
             autoComplete="off"
           />
         </div>
-        <button type="submit" disabled={busy || !barcode.trim()}>{busy ? "Checking out..." : "Check out"}</button>
+        <button type="submit" disabled={off || busy || !barcode.trim()}>{busy ? "Checking out..." : "Check out"}</button>
       </form>
+      {off && (
+        <p className="muted" style={{ margin: 0 }}>
+          Fix the reasons above first (for example, take a payment on their{" "}
+          <Link to={`/desk/members/${member.member_id}?tab=fines`}>Fines tab</Link>), then come back.
+        </p>
+      )}
       <Notice notice={notice} onClose={() => setNotice(null)} />
     </div>
   );
